@@ -485,6 +485,8 @@ class KaracaMarkdownProvider implements vscode.CustomTextEditorProvider {
         wordWrap: cfg().get<boolean>("wordWrap", true),
         lineNumbers: cfg().get<boolean>("lineNumbers", true),
         showGitIndicators: cfg().get<boolean>("showGitIndicators", true),
+        fontSize: cfg().get<number>("fontSize", 0),
+        copyFormat: cfg().get<string>("copyFormat", "markdown"),
       });
     };
 

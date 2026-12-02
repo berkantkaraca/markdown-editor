@@ -3,6 +3,8 @@ import { richGitPlugin, richGitKey, gitTitle, gitListMarkerStyles } from "./git-
 import { characterChanges, changeForRange } from "../shared/git-diff";
 import { listSource } from "../shared/list-source";
 import { normalizeClipboardHTML, clipboardHasText } from "./clipboard-html";
+import { plainText } from "./plain-text";
+import type { EditorPreferences } from "../shared/editor-preferences";
 import { markdownWhitespace } from "../shared/blank-paragraphs";
 import { tableKeyDown } from "./table-actions";
 import { SourcePreserver } from "./source-preserver";
@@ -153,6 +155,7 @@ export interface DocumentEditorOptions {
   changed(markdown: string): void;
   selectionChanged(): void;
   pasteImage(file: File): void;
+  copyFormat(): EditorPreferences["copyFormat"];
   openLink(href: string, wiki: string | null): void;
 }
 
@@ -214,6 +217,7 @@ export class DocumentEditor {
           if (slice.content.childCount === 1 && slice.content.firstChild?.type.spec.code) {
             return slice.content.firstChild.textContent;
           }
+          if (options.copyFormat() === "plain") return plainText(slice);
           const container = document.createElement("div");
           container.appendChild(DOMSerializer.fromSchema(this.editor.schema).serializeFragment(slice.content));
           return markdownWhitespace(converter.turndown(container));

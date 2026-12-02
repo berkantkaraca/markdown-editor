@@ -30,7 +30,7 @@ body.vscode-dark, body.vscode-high-contrast {
   border: 1px solid var(--syntax-border); border-radius: 3px;
   padding: 24px 10px; margin: 22px 0;
   font-family: var(--vscode-editor-font-family, Consolas, "Courier New", monospace);
-  font-size: var(--vscode-editor-font-size, 13px); line-height: 1.5;
+  font-size: var(--md-font-size, var(--vscode-editor-font-size, 13px)); line-height: 1.5;
   tab-size: 4;
 }
 .md-body .code-block > pre.hljs { margin: 0; padding-top: 48px; }

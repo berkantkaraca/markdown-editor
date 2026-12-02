@@ -661,6 +661,51 @@ test("kod seçimi düz metin, blok düğmeleri düz kod veya güvenli Markdown k
   assert.equal(await page.evaluate(() => window.__karacaTest.sync.text), text);
 });
 
+test("kopyalama düzeni Canlı mod seçimini Markdown veya düz yazı olarak verir", async () => {
+  const text = [
+    "# Başlık", "", "Bir **kalın**, *eğik* ve [bağlantı](https://example.com) `kod` $x^2$.", "",
+    "- Üst", "  - Alt **madde**", "- Komşu", "", "3. Üç", "4. Dört", "", "- [x] Bitti", "- [ ] Bekliyor", "",
+    "> Alıntı", "", "| A | B |", "| --- | --- |", "| 1 | **2** |", "", "---", "",
+    "```js", "let a = 1;", "", "let b = 2;", "```", "", "<!-- gizli -->", "", "Son \\* yıldız", "",
+  ].join("\n");
+  await page.evaluate(text => window.postMessage({proto:1,type:"update",text,version:2},"*"), text);
+  await page.locator("#live-root p", { hasText: "yıldız" }).waitFor();
+  const copy = word => page.evaluate(word => {
+    const { editor } = window.__karacaTest.rich;
+    if (word) {
+      let from;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.isText && node.text.includes(word)) from = pos + node.text.indexOf(word);
+      });
+      editor.commands.setTextSelection({ from, to: from + word.length });
+    } else editor.commands.selectAll();
+    const { text, dom } = editor.view.serializeForClipboard(editor.state.selection.content());
+    return { text, html: dom.innerHTML };
+  }, word);
+  const format = page.locator('[data-editor-preference="copyFormat"]');
+  assert.equal(await format.inputValue(), "markdown");
+  const markdown = await copy();
+  assert.ok(markdown.text.startsWith("# Başlık\n\nBir **kalın**"));
+
+  await page.locator("#editor-settings summary").click();
+  await format.selectOption("plain");
+  assert.ok(await page.evaluate(() => window.__posted.some(message =>
+    message.type === "set-editor-preference" && message.key === "copyFormat" && message.value === "plain")));
+  const plain = await copy();
+  assert.equal(plain.text, [
+    "Başlık", "", "Bir kalın, eğik ve bağlantı kod x^2.", "",
+    "• Üst", "  • Alt madde", "• Komşu", "", "3. Üç", "4. Dört", "", "☑ Bitti", "☐ Bekliyor", "",
+    "Alıntı", "", "A\tB", "1\t2", "", "let a = 1;", "", "let b = 2;", "", "Son * yıldız",
+  ].join("\n"));
+  assert.equal(plain.html, markdown.html);
+  assert.equal((await copy("madde")).text, "madde");
+  assert.equal((await copy("Dört")).text, "Dört");
+
+  await format.selectOption("markdown");
+  assert.equal((await copy()).text, markdown.text);
+  assert.equal(await page.evaluate(() => window.__karacaTest.sync.text), text);
+});
+
 test("iç içe listelerde Git çizgileri aynı sütunda ve ayardan kapanabilir", async () => {
   const base = "# Liste\n\n- Üst\n  - Çocuk\n  - Komşu\n- Sabit\n";
   const text = "# Liste\n\n- Üst değişti\n  - Çocuk\n  - Yeni\n  - Bir tane daha\n  - Komşu\n- Sabit\n";

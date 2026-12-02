@@ -1,4 +1,6 @@
-# Durum — paket-36
+# Durum — paket-39
+
+- [x] Canlı modda kopyalama düzeni ayarı: Markdown (varsayılan) veya düz yazı.
 
 - [x] Tam satır/sütun seçiminde Delete/Backspace ile kaldırma; gruplu modern Tablo menüsü, hücre üzerinde hızlı işlemler ve Alt+Shift+ok kısayolları.
 

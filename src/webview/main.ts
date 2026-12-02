@@ -13,7 +13,7 @@ import { createPoster, PROTO, type EditorHost } from "./protocol";
 import { createMarkdown } from "../shared/md-pipeline";
 import { parseFrontmatter, parseHeadings } from "../shared/md-utils";
 import { decorateGitPreview } from "./git-markers";
-import { editorDefaults, editorModes, isEditorMode as validMode, parseEditorPreference, type EditorMode as Mode, type EditorPreferences } from "../shared/editor-preferences";
+import { editorDefaults, editorModes, fontSizes, isEditorMode as validMode, parseEditorPreference, type EditorMode as Mode, type EditorPreferences } from "../shared/editor-preferences";
 import { attachImagePreview } from "./image-preview";
 import { attachCodeCopy } from "./code-copy";
 import { scrollKey, captureScroll, applyScroll, cancelScroll, type ScrollSurface, type ScrollPosition } from "./comparison-scroll";
@@ -123,11 +123,38 @@ function applyGitVisibility(): void {
   rich.setGitBaseline(visibleGitBase(), comparisonSide === "original");
   refreshGit();
 }
+let fontSizeTimer: ReturnType<typeof setTimeout> | undefined;
+function saveFontSize(): void {
+  clearTimeout(fontSizeTimer);
+  fontSizeTimer = undefined;
+  post({ type: "set-editor-preference", key: "fontSize", value: preferences.fontSize });
+}
+document.addEventListener("wheel", event => {
+  if (!event.ctrlKey || !event.deltaY || !(event.target instanceof Element)) return;
+  const pane = event.target.closest<HTMLElement>("#live-wrap, #reading-wrap, #source-wrap, #split-preview");
+  if (!pane) return;
+  event.preventDefault();
+  const content = pane.querySelector<HTMLElement>(".md-body, .cm-scroller")!;
+  const current = preferences.fontSize || parseFloat(getComputedStyle(content).fontSize);
+  const sizes = fontSizes.filter(size => size > 0);
+  const next = event.deltaY < 0 ? sizes.find(size => size > current)
+    : sizes.slice().reverse().find(size => size < current);
+  if (next === undefined) return;
+  applyPreferences({ fontSize: next });
+  clearTimeout(fontSizeTimer);
+  fontSizeTimer = setTimeout(saveFontSize, 200);
+}, { passive: false, capture: true });
+window.addEventListener("pagehide", () => { if (fontSizeTimer !== undefined) saveFontSize(); });
 for (const control of preferenceControls) control.addEventListener("change", () => {
   const key = control.dataset.editorPreference;
-  const value = control instanceof HTMLInputElement ? control.checked : control.value;
+  const value = control instanceof HTMLInputElement ? control.checked
+    : key === "fontSize" ? Number(control.value) : control.value;
   const preference = parseEditorPreference(key, value);
   if (!preference) return;
+  if (key === "fontSize") {
+    clearTimeout(fontSizeTimer);
+    fontSizeTimer = undefined;
+  }
   applyPreferences(preference);
   post({ type: "set-editor-preference", key, value });
 });
@@ -151,6 +178,7 @@ const rich = new DocumentEditor({
   },
   selectionChanged: () => toolbar?.refreshBar(),
   pasteImage: (file) => saveImage(file, "live"),
+  copyFormat: () => preferences.copyFormat,
   openLink: (href, wiki) => post(wiki ? { type: "open-wikilink", name: wiki } : { type: "open-link", href }),
 });
 const source = new SourceEditor($("cm-host"), (text) => { sync.edit(text); toolbar?.refreshBar(); },
@@ -202,7 +230,10 @@ codeStyle.textContent = codeTheme;
 document.head.appendChild(codeStyle);
 let previousTheme: boolean | undefined;
 function theme(): void {
+  if (preferences.fontSize) document.documentElement.style.setProperty("--md-font-size", `${preferences.fontSize}px`);
+  else document.documentElement.style.removeProperty("--md-font-size");
   source.configure(preferences.wordWrap, preferences.lineNumbers, isDark());
+  source.view.requestMeasure();
   if (previousTheme !== isDark()) {
     previousTheme = isDark();
     for (const root of [liveRoot, readingRoot, splitRoot]) refreshDiagrams(root);
@@ -227,7 +258,7 @@ function applyPreferences(patch: Partial<EditorPreferences>): void {
     if (recovery !== undefined) showRecovery(recovery);
   }
   if (before.wordWrap !== preferences.wordWrap || before.lineNumbers !== preferences.lineNumbers
-    || before.language !== preferences.language) theme();
+    || before.language !== preferences.language || before.fontSize !== preferences.fontSize) theme();
   if (before.showGitIndicators !== preferences.showGitIndicators || before.language !== preferences.language) applyGitVisibility();
 }
 function schedulePreview(): void {
@@ -559,6 +590,7 @@ function receiveMessage(message: any): void {
     const { language, ...editorOptions } = editorDefaults;
     const patch: Partial<EditorPreferences> = parseEditorPreference("language", message.language) ?? { language };
     for (const key of Object.keys(editorOptions)) Object.assign(patch, parseEditorPreference(key, message[key]));
+    if (fontSizeTimer !== undefined) delete patch.fontSize;
     applyPreferences(patch);
     const savedMode = vscode.getState()?.mode;
     if (!configured) {

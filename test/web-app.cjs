@@ -21,7 +21,7 @@ test("web editor opens, edits, restores and exports Markdown with an embedded im
   await page.getByRole("link", { name: /Tarayıcıda düzenle/ }).click();
   await page.waitForURL("**/editor/");
   await page.locator("#live-root h1").waitFor();
-  assert.equal(await page.locator("#pkgmark").textContent(), "36");
+  assert.equal(await page.locator("#pkgmark").textContent(), "39");
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
   const picker = page.waitForEvent("filechooser");
@@ -127,13 +127,36 @@ test("web editor opens, edits, restores and exports Markdown with an embedded im
   await settings.locator("summary").click();
   await settings.locator('[data-editor-preference="language"]').selectOption("tr");
   await page.getByRole("button", { name: ".md indir", exact: true }).waitFor();
+  await settings.locator('[data-editor-preference="fontSize"]').selectOption("20");
+  for (const [mode, selector] of [
+    ["live", "#live-root p"], ["reading", "#reading-root p"],
+    ["split", "#split-root p"], ["source", ".cm-scroller"],
+  ]) {
+    await page.locator("#btn-" + mode).click();
+    assert.equal(await page.locator(selector).first().evaluate(node => getComputedStyle(node).fontSize), "20px");
+    await page.locator(selector).first().hover();
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, -120);
+    await page.keyboard.up("Control");
+    await page.waitForFunction(selector => getComputedStyle(document.querySelector(selector)).fontSize === "24px", selector);
+    await page.mouse.wheel(0, 120);
+    assert.equal(await page.locator(selector).first().evaluate(node => getComputedStyle(node).fontSize), "24px");
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, 120);
+    await page.keyboard.up("Control");
+    await page.waitForFunction(selector => getComputedStyle(document.querySelector(selector)).fontSize === "20px", selector);
+  }
+  await settings.locator("summary").click();
   await settings.locator('[data-editor-preference="defaultMode"]').selectOption("source");
+  await settings.locator('[data-editor-preference="copyFormat"]').selectOption("plain");
   await settings.locator('[data-editor-preference="lineNumbers"]').uncheck();
   await settings.locator('[data-editor-preference="wordWrap"]').uncheck();
   await page.reload();
   await page.getByRole("button", { name: ".md indir", exact: true }).waitFor();
   await page.locator(".cm-content").waitFor();
+  assert.equal(await page.locator(".cm-scroller").evaluate(node => getComputedStyle(node).fontSize), "20px");
   assert.equal(await page.locator(".cm-lineNumbers").count(), 0);
+  assert.equal(await page.locator('[data-editor-preference="copyFormat"]').inputValue(), "plain");
   assert.equal(await page.locator(".cm-content").evaluate(node => getComputedStyle(node).whiteSpace), "pre");
   await page.locator("#btn-live").click();
   await page.getByRole("button", { name: "Yeni", exact: true }).click();

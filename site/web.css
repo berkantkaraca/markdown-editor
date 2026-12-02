@@ -93,7 +93,7 @@ body {
 #formatbar .seg button { min-height: 32px; }
 #formatbar .seg button:not(.active):hover { background: var(--karaca-raised); }
 #live-wrap, #reading-wrap, #split-preview { background: var(--karaca-bg); }
-.md-body { font-size: 1rem; }
+.md-body { font-size: var(--md-font-size, 1rem); }
 #live-wrap .md-body, #reading-wrap .md-body { padding-top: clamp(1rem, 4vw, 3rem); }
 .web-notice {
   display: flex;

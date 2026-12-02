@@ -8,6 +8,10 @@
   "karaca-md.newNote": "Karaca MD: Hızlı Not Oluştur",
   "karaca-md.dailyNote": "Karaca MD: Günlük Notu Aç",
   "config.defaultMode": "Markdown dosyası açıldığında varsayılan mod.",
+  "config.fontSize": "Editör modlarında piksel cinsinden yazı boyutu. Varsayılan boyut için 0 seçin.",
+  "config.copyFormat": "Canlı modda seçimi kopyalarken kullanılan metin düzeni.",
+  "config.copyFormat.markdown": "Markdown işaretleriyle kopyala.",
+  "config.copyFormat.plain": "Markdown işaretleri olmadan düz yazı olarak kopyala.",
   "config.wordWrap": "Kaynak editörde satır kaydırma.",
   "config.lineNumbers": "Kaynak editörde satır numaraları.",
   "config.language": "Editör arayüz dili. Varsayılan İngilizce, isteğe bağlı Türkçe."

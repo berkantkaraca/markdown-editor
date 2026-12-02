@@ -46,9 +46,13 @@ blocks. Use Text Diff Editor for the agent's native review controls.
 
 ## Settings
 
-Open the gear with the build number to set the language, startup view, Source
-line wrapping and line numbers, or Git indicators. English is the default.
+Open the gear with the build number to set the font size, copy format, language, startup view,
+Source line wrapping and line numbers, or Git indicators. English is the default.
 VS Code also exposes these preferences under **Karaca Md** in Settings.
+Hold **Ctrl** and scroll over the document to change the font size quickly.
+**Copy format** controls what a Live mode selection becomes in plain-text apps:
+Markdown (default) or plain text without Markdown syntax. Apps that accept rich
+text still receive the formatted version.
 
 ## Browser edition
 
@@ -77,4 +81,4 @@ npm run compile
 npm test
 ```
 
-Press **F5** in VS Code to try the extension. The current build is **paket-36**.
+Press **F5** in VS Code to try the extension. The current build is **paket-39**.

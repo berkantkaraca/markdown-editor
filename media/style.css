@@ -137,7 +137,7 @@ body {
 #split-preview { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; border-left: 1px solid var(--md-border); }
 #cm-host { height: 100%; overflow: auto; }
 #cm-host .cm-editor { height: 100%; background: transparent; }
-#cm-host .cm-scroller { font-family: var(--vscode-editor-font-family, monospace); font-size: var(--vscode-editor-font-size, 13px); }
+#cm-host .cm-scroller { font-family: var(--vscode-editor-font-family, monospace); font-size: var(--md-font-size, var(--vscode-editor-font-size, 13px)); }
 
 /* Canlı + Okuma ortak */
 #live-wrap, #reading-wrap { flex: 1; min-height: 0; overflow-y: auto; }
@@ -146,7 +146,7 @@ body {
   margin: 0 auto;
   padding: 20px 28px 60px;
   line-height: 1.65;
-  font-size: 14px;
+  font-size: var(--md-font-size, 14px);
   overflow-wrap: anywhere;
 }
 /* Canlı: tek-yüzey Word-benzeri belge (blok kutusu yok, ham markdown yok) */

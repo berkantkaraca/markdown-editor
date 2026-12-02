@@ -2,7 +2,7 @@
   "name": "karaca-md-editor",
   "displayName": "Karaca MD",
   "description": "%description%",
-  "version": "0.1.36",
+  "version": "0.1.39",
   "publisher": "berkantkaraca",
   "license": "MIT",
   "repository": {
@@ -95,6 +95,25 @@
     "configuration": {
       "title": "Karaca MD Editor",
       "properties": {
+        "karacaMd.fontSize": {
+          "type": "integer",
+          "enum": [0, 12, 14, 16, 18, 20, 24, 28, 32],
+          "default": 0,
+          "description": "%config.fontSize%"
+        },
+        "karacaMd.copyFormat": {
+          "type": "string",
+          "enum": [
+            "markdown",
+            "plain"
+          ],
+          "enumDescriptions": [
+            "%config.copyFormat.markdown%",
+            "%config.copyFormat.plain%"
+          ],
+          "default": "markdown",
+          "description": "%config.copyFormat%"
+        },
         "karacaMd.defaultMode": {
           "type": "string",
           "enum": [
