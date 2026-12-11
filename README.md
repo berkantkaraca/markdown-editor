@@ -2,7 +2,11 @@
 
 A WYSIWYG Markdown editor for VS Code by **berkantkaraca**.
 
+![Karaca MD in Live mode: formatted headings, task list, table and a Mermaid diagram with zoom controls](docs/images/screenshot-live.png)
+
 ## Use
+
+![Split mode: Markdown source next to the rendered preview](docs/images/screenshot-split.png)
 
 Open a `.md` file with **Karaca MD Editor**.
 
@@ -82,4 +86,4 @@ npm run compile
 npm test
 ```
 
-Press **F5** in VS Code to try the extension. The current build is **paket-43**.
+Press **F5** in VS Code to try the extension. The current build is **paket-44**.

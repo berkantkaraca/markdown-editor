@@ -27,3 +27,4 @@ PERFORMANCE.md
 site/**
 Dockerfile
 .dockerignore
+docs/**

@@ -1,4 +1,6 @@
-# Durum — paket-43
+# Durum — paket-44
+
+- [x] README ve Marketplace sayfasına Canlı ve Split mod ekran görüntüleri (`docs/images/`).
 
 - [x] Mermaid diyagramlarında GitHub benzeri kontroller: büyüt (yakınlaştırılabilir önizleme), kaynağı kopyala, yön oklarıyla kaydır, yakınlaştır/uzaklaştır, sıfırla (Canlı, Okuma, Split).
 
