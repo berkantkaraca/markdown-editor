@@ -48,7 +48,7 @@ test("VS Code Extension Host: aç, düzenle, kaydet ve yeniden aç", { timeout: 
     assert.ok(fs.existsSync(path.join(channel, "ready")), "Extension Host test runner başlatılmalı");
     let frame = await editorFrame();
     await frame.locator("#live-root h1").waitFor();
-    assert.equal(await frame.locator("#pkgmark").innerText(), "39");
+    assert.equal(await frame.locator("#pkgmark").innerText(), "43");
     await frame.getByRole("button", { name: "Table", exact: true }).waitFor();
     await frame.getByRole("link", { name: "ProductController", exact: true }).click();
     await window.waitForFunction(() => Array.from(document.querySelectorAll(".tab.active")).some(tab => tab.textContent.includes("ProductController.java")));
@@ -91,6 +91,8 @@ test("VS Code Extension Host: aç, düzenle, kaydet ve yeniden aç", { timeout: 
     await originalFrame.locator("body.comparison-original").waitFor();
     await modified.locator("#comparison-nav").waitFor();
     assert.equal(await originalFrame.locator("#formatbar").isVisible(), false);
+    const contentTop = frame => frame.locator("#live-wrap").evaluate(node => Math.round(node.getBoundingClientRect().top));
+    assert.equal(await contentTop(originalFrame), await contentTop(modified), "Karşılaştırmada iki taraf aynı yükseklikte başlamalı");
     assert.equal(await originalFrame.locator("#live-root .tiptap").getAttribute("contenteditable"), "false");
     await modified.getByRole("tab", { name: "Source", exact: true }).click();
     await originalFrame.locator("#source-wrap").waitFor();
@@ -199,7 +201,7 @@ test("VS Code Extension Host: aç, düzenle, kaydet ve yeniden aç", { timeout: 
     assert.match(fs.readFileSync(file,"utf8"),/## Pano başlığı/);
     assert.match(fs.readFileSync(file,"utf8"),/\*\*kalın\*\*/);
     assert.equal(await frame.locator("#live-root td").filter({hasText:"Pano hücresi"}).count(),1);
-    await window.screenshot({ path: path.join(directory, "roundtrip-paket-39.png") });
+    await window.screenshot({ path: path.join(directory, "roundtrip-paket-43.png") });
     const original = path.join(directory, "selected-original.png");
     const png = await frame.evaluate(() => {
       const canvas = document.createElement("canvas");
@@ -251,6 +253,18 @@ test("VS Code Extension Host: aç, düzenle, kaydet ve yeniden aç", { timeout: 
     await frame.waitForFunction(() => document.querySelector("#live-root h1")?.textContent === "New note");
     await frame.locator("#live-root .git-added").first().waitFor();
     assert.equal(await frame.locator("#live-root .git-modified").count(), 0);
+    fs.writeFileSync(path.join(channel, "command.json"), JSON.stringify({ type: "git-worktree" }));
+    for (let attempt = 0; attempt < 100 && !fs.existsSync(path.join(channel, "worktree-open")); attempt++) await window.waitForTimeout(100);
+    let worktreeFrame;
+    for (let attempt = 0; attempt < 100 && !worktreeFrame; attempt++) {
+      for (const candidate of window.frames()) {
+        if (await candidate.locator("#live-root h2", { hasText: "Worktree hedefi" }).count().catch(() => 0)) worktreeFrame = candidate;
+      }
+      if (!worktreeFrame) await window.waitForTimeout(100);
+    }
+    assert.ok(worktreeFrame, "İç içe worktree dosyası açılmalı");
+    await worktreeFrame.locator("#live-root h2.git-modified", { hasText: "Worktree hedefi" }).waitFor();
+    assert.equal(await worktreeFrame.locator("#live-root .git-modified, #live-root .git-added, #live-root .git-deleted-point").count(), 1);
 
   } catch (error) {
     const window = app.windows()[0];

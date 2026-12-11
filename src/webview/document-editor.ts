@@ -2,6 +2,7 @@ import { t } from "./i18n";
 import { richGitPlugin, richGitKey, gitTitle, gitListMarkerStyles } from "./git-markers";
 import { characterChanges, changeForRange } from "../shared/git-diff";
 import { listSource } from "../shared/list-source";
+import { tableGitRows, type TableGitRows } from "../shared/table-diff";
 import { normalizeClipboardHTML, clipboardHasText } from "./clipboard-html";
 import { plainText } from "./plain-text";
 import type { EditorPreferences } from "../shared/editor-preferences";
@@ -282,15 +283,32 @@ export class DocumentEditor {
       const changes = characterChanges(this.gitBase, this.markdown, this.originalDiffSide), positions = new Map<DocumentNode, number>();
       doc.forEach((node, position) => positions.set(node, position));
       const ranges = this.provenance.sourceRanges(doc).filter(range => positions.has(range.node)).sort((a,b) => a.from-b.from);
+      // Pipe tables mark their changed rows, not the whole table.
+      const tables = new Map<DocumentNode, TableGitRows>(), handled = new Set<number>();
+      for (const range of ranges) {
+        if (range.node.type.name !== "table") continue;
+        const rows = tableGitRows(this.gitBase, this.markdown, this.originalDiffSide, range.from, range.to, range.node.childCount);
+        if (!rows) continue;
+        tables.set(range.node, rows);
+        rows.handled.forEach(offset => handled.add(offset));
+        let position = positions.get(range.node)! + 1;
+        range.node.forEach((row, _offset, index) => {
+          const kind = rows.kinds[index], classes = [kind ? `git-${kind}` : "",
+            rows.deletedAbove.has(index) ? "git-deleted-above" : "",
+            rows.deletedBelow && index === range.node.childCount - 1 ? "git-deleted-below" : ""].filter(Boolean).join(" ");
+          if (classes) marks.push(Decoration.node(position, position + row.nodeSize, { class: classes, ...(kind ? { "data-git-change": kind } : {}) }));
+          position += row.nodeSize;
+        });
+      }
       for (const hunk of changes) {
-        if (hunk.kind === "deleted") {
+        if (hunk.kind === "deleted" && !handled.has(hunk.from)) {
           const target = ranges.find(range => range.to > hunk.from);
           marks.push(Decoration.widget(target ? positions.get(target.node)! : doc.content.size, () => {
             const point = document.createElement("span"); point.className = "git-deleted-point"; point.title = gitTitle("deleted"); point.contentEditable = "false"; return point;
           }, { side: -1, key: `git-deleted-${hunk.from}` }));
         }
       }
-      const marked = ranges.map(range => ({ ...range, kind: changeForRange(changes, range.from, range.to) }));
+      const marked = ranges.map(range => ({ ...range, kind: tables.has(range.node) ? null : changeForRange(changes, range.from, range.to) }));
       for (let i=0; i<marked.length; i++) {
         const item=marked[i]; if(!item.kind) continue;
         if (/^(bulletList|orderedList|taskList)$/.test(item.node.type.name)) continue;

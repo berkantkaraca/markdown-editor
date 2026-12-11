@@ -126,6 +126,14 @@ body {
 .md-body img.git-modified { border-left: 3px solid var(--vscode-editorGutter-modifiedBackground, #0078d4); }
 .git-deleted-point { display: block; position: relative; height: 0; pointer-events: none; }
 .git-deleted-point::before { content: ""; position: absolute; left: -14px; top: -4px; border-left: 7px solid var(--vscode-editorGutter-deletedBackground, #f14c4c); border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+/* Table rows: the bar and deletion arrow sit on the first cell, outside the table. */
+.md-body tr:is(.git-added, .git-modified)::before { content: none; }
+.md-body tr:is(.git-added, .git-modified, .git-deleted-above, .git-deleted-below) > :first-child { position: relative; }
+.md-body tr:is(.git-added, .git-modified) > :first-child::before { content: ""; position: absolute; left: -14px; top: -1px; bottom: -1px; width: 3px; background: var(--vscode-editorGutter-addedBackground, #2ea043); pointer-events: none; }
+.md-body tr.git-modified > :first-child::before { background: var(--vscode-editorGutter-modifiedBackground, #0078d4); }
+.md-body tr:is(.git-deleted-above, .git-deleted-below) > :first-child::after { content: ""; position: absolute; left: -15px; border-left: 7px solid var(--vscode-editorGutter-deletedBackground, #f14c4c); border-top: 4px solid transparent; border-bottom: 4px solid transparent; pointer-events: none; }
+.md-body tr.git-deleted-above > :first-child::after { top: -5px; }
+.md-body tr.git-deleted-below > :first-child::after { bottom: -5px; }
 .git-source-gutter { width: 10px; }
 .git-gutter-mark { display: block; width: 3px; height: 100%; min-height: 1.2em; background: var(--vscode-editorGutter-modifiedBackground, #0078d4); }
 .git-gutter-mark.git-added { background: var(--vscode-editorGutter-addedBackground, #2ea043); }
@@ -237,6 +245,19 @@ body {
 .mermaid { background: var(--md-code-bg); border: 1px solid var(--md-border); border-radius: 8px; padding: 12px; margin: .8em 0; text-align: center; overflow-x: auto; }
 .mermaid svg { max-width: 100%; height: auto; }
 .mermaid-err { border: 1px dashed var(--vscode-errorForeground, #f48771); }
+/* Diagram viewer: GitHub-like expand, copy, pan and zoom controls over the diagram. */
+.mermaid.diagram-viewer { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; min-height: 150px; }
+.mermaid.diagram-viewer > svg { transform-origin: center center; transition: transform .12s ease-out; }
+.diagram-controls { position: absolute; inset: 8px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; pointer-events: none; opacity: 0; transition: opacity .12s; }
+.mermaid:is(:hover, :focus-within, .diagram-moved) .diagram-controls { opacity: 1; }
+.diagram-controls-top { display: flex; gap: 6px; }
+.diagram-controls-pad { display: grid; grid-template-columns: repeat(3, 30px); gap: 4px; }
+.diagram-controls button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--md-border); border-radius: 6px; color: var(--vscode-editor-foreground, inherit); background: var(--vscode-editorWidget-background, var(--vscode-editor-background)); cursor: pointer; pointer-events: auto; }
+.diagram-controls button:hover:not(:disabled) { background: var(--md-hover); }
+.diagram-controls button:disabled { opacity: .45; cursor: default; }
+.diagram-controls button:focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--md-accent)); outline-offset: 1px; }
+.diagram-controls svg { width: 16px; height: 16px; }
+@media (prefers-reduced-motion: reduce) { .mermaid.diagram-viewer > svg, .diagram-controls { transition: none; } }
 /* Ön madde */
 .frontmatter { border: 1px solid var(--md-border); border-radius: 8px; padding: 8px 12px; margin: .6em 0; background: var(--md-hover); font-size: 12.5px; cursor: text; }
 .fm-row { display: flex; gap: 10px; padding: 1px 0; }
@@ -358,7 +379,8 @@ mark.find-hit.current { background: var(--vscode-editor-findMatchHighlightBackgr
 .document-notice span { flex: 1; }
 .document-notice button { border: 1px solid var(--md-border); border-radius: 6px; padding: 5px 10px; background: transparent; color: inherit; cursor: pointer; }
 .document-notice button:hover { background: var(--md-hover); }
-.comparison-original #formatbar { display: none; }
+/* The read-only side keeps the bar's space so both sides start at the same height. */
+.comparison-original #formatbar { visibility: hidden; }
 #comparison-count { align-self: center; min-width: 2ch; text-align: center; font-size: 11px; }
 .comparison-modified .comparison-line,
 .comparison-modified .md-body :is(.git-added, .git-modified) {
@@ -370,6 +392,11 @@ mark.find-hit.current { background: var(--vscode-editor-findMatchHighlightBackgr
 }
 .comparison-modified .comparison-inline { background: var(--vscode-diffEditor-insertedTextBackground, #42832665); }
 .comparison-original .comparison-inline { background: var(--vscode-diffEditor-removedTextBackground, #b6383865); }
+/* Rows color their cells, so header cells are tinted as well; the row itself stays clear. */
+.comparison-modified .md-body tr:is(.git-added, .git-modified), .comparison-original .md-body tr:is(.git-added, .git-modified) { background-color: transparent; }
+.comparison-modified .md-body tr:is(.git-added, .git-modified) > * { background-color: var(--vscode-diffEditor-insertedLineBackground, #42832630); }
+.comparison-original .md-body tr:is(.git-added, .git-modified) > * { background-color: var(--vscode-diffEditor-removedLineBackground, #b6383830); }
+.comparison-original .md-body tr:is(.git-added, .git-modified) > :first-child::before,
 .comparison-original .md-body :is(.git-added, .git-modified)::before,
 .comparison-original .git-gutter-mark:is(.git-added, .git-modified) {
   background: var(--vscode-editorGutter-deletedBackground, #f14c4c);

@@ -40,7 +40,8 @@ export function attachImagePreview(roots: HTMLElement[]) {
   dialog.append(header, viewport, status);
   document.body.append(dialog);
 
-  let trigger: HTMLImageElement | undefined;
+  let trigger: HTMLElement | undefined;
+  let titleKey = "Görsel önizleme";
   let level = 0;
   let drag: { id: number; x: number; y: number; left: number; top: number } | undefined;
 
@@ -89,7 +90,7 @@ export function attachImagePreview(roots: HTMLElement[]) {
   }
 
   function localize(): void {
-    title.textContent = t("Görsel önizleme");
+    title.textContent = t(titleKey);
     label(close, t("Kapat"));
     label(zoomIn, t("Yakınlaştır"));
     label(zoomOut, t("Uzaklaştır"));
@@ -109,8 +110,16 @@ export function attachImagePreview(roots: HTMLElement[]) {
     event.preventDefault();
     event.stopPropagation();
     mark(image);
-    trigger = image;
-    large.alt = image.alt;
+    show(url, image.alt, image, "Görsel önizleme");
+  }
+
+  // Also opens rendered diagrams, passed in as standalone SVG images.
+  function show(url: string, alt: string, source: HTMLElement, heading: string): void {
+    if (dialog.open) return;
+    trigger = source;
+    titleKey = heading;
+    title.textContent = t(titleKey);
+    large.alt = alt;
     large.hidden = true;
     level = 0;
     viewport.hidden = false;
@@ -172,5 +181,5 @@ export function attachImagePreview(roots: HTMLElement[]) {
     updateControls();
   });
   localize();
-  return { localize, mark };
+  return { localize, mark, show };
 }

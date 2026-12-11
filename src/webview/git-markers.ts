@@ -5,6 +5,7 @@ import { DecorationSet } from "@tiptap/pm/view";
 import { changesForSide, diffHunks, gitLines, characterChanges, changeForRange, type GitChangeKind } from "../shared/git-diff";
 import { t } from "./i18n";
 import { listSource } from "../shared/list-source";
+import { tableGitRows } from "../shared/table-diff";
 
 export const gitTitle = (kind: GitChangeKind): string => t(kind === "added" ? "Git: Eklenen" : kind === "modified" ? "Git: Değişen" : "Git: Silinen");
 export const richGitKey = new PluginKey<DecorationSet>("gitChanges");
@@ -96,15 +97,32 @@ export function gitListMarkerStyles(root: HTMLElement, kinds: ReadonlyMap<HTMLEl
 }
 
 export function decorateGitPreview(root: HTMLElement, base: string | null, text: string, originalSide = false): void {
-  root.querySelectorAll<HTMLElement>(".git-added,.git-modified,.git-deleted").forEach(element => {
-    element.classList.remove("git-added", "git-modified", "git-deleted", "git-joined");
+  root.querySelectorAll<HTMLElement>(".git-added,.git-modified,.git-deleted,.git-deleted-above,.git-deleted-below").forEach(element => {
+    element.classList.remove("git-added", "git-modified", "git-deleted", "git-joined", "git-deleted-above", "git-deleted-below");
     for (const property of ["--git-gap", "--git-list-left", "--git-list-bottom"]) element.style.removeProperty(property);
   });
   root.querySelectorAll(".git-deleted-point").forEach(element => element.remove());
   if (base === null) return;
   const changes=characterChanges(base,text,originalSide);
   const blocks = Array.from(root.children).filter(element => element.hasAttribute("data-md-range"));
-  for(const block of blocks){if(block.matches("ul,ol"))continue;const [from,to]=block.getAttribute("data-md-range")!.split(":").map(Number);const kind=changeForRange(changes,from,to);if(kind)block.classList.add(`git-${kind}`);}
+  const handled = new Set<number>();
+  for(const block of blocks){if(block.matches("ul,ol"))continue;const [from,to]=block.getAttribute("data-md-range")!.split(":").map(Number);
+    if (block.matches("table")) {
+      // Pipe tables mark their changed rows, not the whole table.
+      const rows = Array.from(block.querySelectorAll<HTMLElement>("tr"));
+      const table = tableGitRows(base, text, originalSide, from, to, rows.length);
+      if (table) {
+        rows.forEach((row, index) => {
+          const kind = table.kinds[index];
+          if (kind) row.classList.add(`git-${kind}`);
+          if (table.deletedAbove.has(index)) row.classList.add("git-deleted-above");
+        });
+        if (table.deletedBelow) rows[rows.length - 1]?.classList.add("git-deleted-below");
+        table.handled.forEach(offset => handled.add(offset));
+        continue;
+      }
+    }
+    const kind=changeForRange(changes,from,to);if(kind)block.classList.add(`git-${kind}`);}
   const items = listSource(text).items;
   const listKinds = new Map<HTMLElement, GitChangeKind>();
   root.querySelectorAll<HTMLElement>("li").forEach((item,index) => {
@@ -115,13 +133,13 @@ export function decorateGitPreview(root: HTMLElement, base: string | null, text:
   });
   for (const hunk of changes) {
     const from = hunk.from;
-    if (hunk.kind === "deleted") {
+    if (hunk.kind === "deleted" && !handled.has(from)) {
       const target = blocks.find(block => Number(block.getAttribute("data-md-range")!.split(":")[1]) > from);
       const point = document.createElement("span"); point.className = "git-deleted-point"; point.title = gitTitle("deleted");
       if (target) root.insertBefore(point, target); else root.appendChild(point);
     }
   }
-  for(const block of root.querySelectorAll(".git-added,.git-modified")){const next=block.nextElementSibling; if(!(block instanceof HTMLElement)||!(next instanceof HTMLElement)||block.matches("li"))continue;
+  for(const block of root.querySelectorAll(".git-added,.git-modified")){const next=block.nextElementSibling; if(!(block instanceof HTMLElement)||!(next instanceof HTMLElement)||block.matches("li,tr"))continue;
     if(["git-added","git-modified"].some(kind=>block.classList.contains(kind)&&next.classList.contains(kind))){block.classList.add("git-joined");block.style.setProperty("--git-gap",`${Math.max(0,next.getBoundingClientRect().top-block.getBoundingClientRect().bottom)}px`);}}
   for (const [item, style] of gitListMarkerStyles(root, listKinds)) item.style.cssText += ";" + style;
 }

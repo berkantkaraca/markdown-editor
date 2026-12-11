@@ -16,6 +16,7 @@ import { decorateGitPreview } from "./git-markers";
 import { editorDefaults, editorModes, fontSizes, isEditorMode as validMode, parseEditorPreference, type EditorMode as Mode, type EditorPreferences } from "../shared/editor-preferences";
 import { attachImagePreview } from "./image-preview";
 import { attachCodeCopy } from "./code-copy";
+import { attachDiagramViewer } from "./diagram-viewer";
 import { scrollKey, captureScroll, applyScroll, cancelScroll, type ScrollSurface, type ScrollPosition } from "./comparison-scroll";
 
 type ViewState = { mode?: string; recoveryDraft?: string; draft?: LocalDraft; scrollOffsets?: Record<string, number> };
@@ -43,7 +44,7 @@ const liveRoot = $("live-root"), readingRoot = $("reading-root"), splitRoot = $(
 const imagePreview = attachImagePreview([liveRoot, readingRoot, splitRoot]);
 let clipboardSequence = 0;
 const clipboardWrites = new Map<string, { resolve: () => void; reject: () => void; timer: ReturnType<typeof setTimeout> }>();
-const codeCopy = attachCodeCopy([liveRoot, readingRoot, splitRoot], text => {
+function writeClipboard(text: string): Promise<void> {
   if (browserHost) return navigator.clipboard.writeText(text);
   return new Promise<void>((resolve, reject) => {
     const nonce = `copy-${++clipboardSequence}`;
@@ -51,6 +52,11 @@ const codeCopy = attachCodeCopy([liveRoot, readingRoot, splitRoot], text => {
     clipboardWrites.set(nonce, { resolve, reject, timer });
     post({ type: "write-clipboard-text", nonce, text });
   });
+}
+const codeCopy = attachCodeCopy([liveRoot, readingRoot, splitRoot], writeClipboard);
+const diagramViewer = attachDiagramViewer([liveRoot, readingRoot, splitRoot], {
+  preview: (url, title, trigger) => imagePreview.show(url, title, trigger, "Diyagram önizleme"),
+  copy: writeClipboard,
 });
 function updateLanguage(language: unknown): void {
   setLanguage(language);
@@ -58,6 +64,7 @@ function updateLanguage(language: unknown): void {
   for (const id of ["formatbar", "findbar", "back-to-live", "sync-retry"]) localizeChrome($(id));
   imagePreview.localize();
   codeCopy.localize();
+  diagramViewer.localize();
   for (const node of liveRoot.querySelectorAll<HTMLElement>(".preserved-content")) node.title = t("Düzenlemek için çift tıklayın");
   $("sync-message").textContent = syncState === "blocked" ? t("Kayıt tamamlanamadı. Taslağınız korundu.") : t("Kaydı yeniden deniyoruz…");
 }

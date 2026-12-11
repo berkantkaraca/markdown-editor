@@ -57,6 +57,15 @@ exports.run = async () => {
         await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(note), "karaca.mdEditor");
         fs.writeFileSync(path.join(directory, "new-file-open"), "ready");
       }
+      if (command.type === "git-worktree") {
+        // A linked worktree nested in the open repository, as agent tools create it.
+        const worktree = path.join(path.dirname(file), ".claude", "worktrees", "feature");
+        require("node:child_process").execFileSync("git", ["worktree", "add", "-b", "feature", worktree], { cwd: path.dirname(file), stdio: "pipe" });
+        const note = path.join(worktree, path.basename(file));
+        fs.writeFileSync(note, fs.readFileSync(note, "utf8").replace("## Orta hedef", "## Worktree hedefi"));
+        await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(note), "karaca.mdEditor", { preview: false });
+        fs.writeFileSync(path.join(directory, "worktree-open"), "ready");
+      }
       if (command.type === "language") {
         await vscode.workspace.getConfiguration("karacaMd").update("language", command.language, vscode.ConfigurationTarget.Global);
       }

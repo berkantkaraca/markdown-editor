@@ -1,4 +1,12 @@
-# Durum — paket-39
+# Durum — paket-43
+
+- [x] Mermaid diyagramlarında GitHub benzeri kontroller: büyüt (yakınlaştırılabilir önizleme), kaynağı kopyala, yön oklarıyla kaydır, yakınlaştır/uzaklaştır, sıfırla (Canlı, Okuma, Split).
+
+- [x] Git farkında tablolar bütün olarak değil, satır bazında işaretlenir; silinen satırın yeri satırlar arasında okla gösterilir (Canlı, Okuma, Split).
+
+- [x] Git karşılaştırmasında salt okunur sol panel, araç çubuğunun yerini boş bırakır; iki taraftaki yazılar aynı hizada başlar.
+
+- [x] Ana depoda açılan iç içe Git worktree dosyalarında (ör. `.claude/worktrees/...`) Git göstergelerini worktree'nin kendi HEAD'ine göre kararlı gösterme.
 
 - [x] Canlı modda kopyalama düzeni ayarı: Markdown (varsayılan) veya düz yazı.
 

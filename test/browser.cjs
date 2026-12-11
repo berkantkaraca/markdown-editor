@@ -107,6 +107,7 @@ test("Karaca karşılaştırmasında kaynak farkı ve salt okunur sol panel", as
   await page.locator("#comparison-next").click();
   assert.ok(await page.evaluate(() => window.__posted.some(message => message.type === "comparison-reveal" && message.line === 2)));
 
+  const modifiedTop = await page.locator("#source-wrap").evaluate(node => node.getBoundingClientRect().top);
   await page.evaluate(({original, modified}) => {
     window.postMessage({proto:1,type:"update",text:original,version:3,isDirty:false},"*");
     window.postMessage({proto:1,type:"git-baseline",text:modified,side:"original",paired:true,mode:"source"},"*");
@@ -114,6 +115,11 @@ test("Karaca karşılaştırmasında kaynak farkı ve salt okunur sol panel", as
   await page.locator("body.comparison-original").waitFor();
   assert.equal(await page.locator(".comparison-inline").textContent(), "Birinci");
   assert.equal(await page.locator("#formatbar").isVisible(), false);
+  assert.equal(await page.locator("#source-wrap").evaluate(node => node.getBoundingClientRect().top), modifiedTop);
+  assert.equal(await page.evaluate(() => {
+    const box = document.querySelector("#formatbar button[data-cmd]").getBoundingClientRect();
+    return !!document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest("#formatbar button");
+  }), false);
   assert.equal(await page.locator(".cm-content").getAttribute("contenteditable"), "false");
 });
 
@@ -202,7 +208,7 @@ test("boş HTML varsa düz metne döner; yalnız görsel panosu görsel akışı
 test("örnek belge: tek yüzey, gerçek Mermaid render ve belge görünümü", async () => {
   const sample = fs.readFileSync(path.join(__dirname, "fixtures/editor.md"), "utf8");
   await page.evaluate((text) => window.postMessage({ proto: 1, type: "update", text, version: 100 }, "*"), sample);
-  await page.locator("#live-root .mermaid svg").waitFor({ timeout: 30000 });
+  await page.locator("#live-root .mermaid > svg").waitFor({ timeout: 30000 });
   assert.equal(await page.locator('#live-root [contenteditable="true"]').count(), 1);
   assert.equal(await page.locator("#live-root textarea, #live-root .block, #live-root .tablebar").count(), 0);
   await page.locator("#live-wrap").evaluate((element) => { element.scrollTop = 0; });
@@ -213,6 +219,62 @@ test("örnek belge: tek yüzey, gerçek Mermaid render ve belge görünümü", a
   assert.equal(await page.locator('#live-root [contenteditable="true"]').count(), 1);
 });
 
+
+test("Mermaid diyagramı büyütülür, kopyalanır, yakınlaştırılır ve kaydırılır", async () => {
+  const source = "flowchart LR\n    A[İstemci] --> B[Ağ geçidi]\n    B --> C[Servis]";
+  const text = "# Mimari\n\n```mermaid\n" + source + "\n```\n\nSon.\n";
+  await page.evaluate((text) => window.postMessage({ proto: 1, type: "update", text, version: 120 }, "*"), text);
+  const diagram = page.locator("#live-root .mermaid.diagram-viewer");
+  await diagram.locator(".diagram-controls").waitFor({ state: "attached", timeout: 30000 });
+  const svg = diagram.locator(":scope > svg");
+  const control = name => diagram.getByRole("button", { name, exact: true });
+  await diagram.hover();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector("#live-root .diagram-controls")).opacity === "1");
+  await control("Yakınlaştır").click();
+  assert.match(await svg.evaluate(node => node.style.transform), /scale\(1\.25\)/);
+  await control("Yukarı kaydır").click();
+  await control("Sağa kaydır").click();
+  assert.equal(await svg.evaluate(node => node.style.transform), "translate(-60px, 60px) scale(1.25)");
+  await control("Uzaklaştır").click();
+  assert.equal(await svg.evaluate(node => node.style.transform), "translate(-48px, 48px) scale(1)");
+  // A double click on a control must not open the diagram source dialog.
+  await control("Diyagramı sıfırla").dblclick();
+  assert.equal(await svg.evaluate(node => node.style.transform), "");
+  assert.equal(await page.locator(".source-dialog[open]").count(), 0);
+  for (let i = 0; i < 8; i++) if (!(await control("Uzaklaştır").isDisabled())) await control("Uzaklaştır").click();
+  assert.equal(await control("Uzaklaştır").isDisabled(), true);
+  await control("Diyagramı sıfırla").click();
+
+  await page.evaluate(() => { window.__posted.length = 0; });
+  await control("Diyagram kaynağını kopyala").click();
+  await page.waitForFunction(() => window.__posted.some(message => message.type === "write-clipboard-text"));
+  const message = await page.evaluate(() => window.__posted.find(message => message.type === "write-clipboard-text"));
+  assert.equal(message.text.trim(), source);
+  await page.evaluate(nonce => window.postMessage({proto:1,type:"clipboard-write-result",nonce,success:true},"*"), message.nonce);
+  await page.getByRole("status").filter({ hasText: "Kopyalandı" }).first().waitFor();
+
+  await control("Diyagramı büyüt").click();
+  const preview = page.getByRole("dialog", { name: "Diyagram önizleme" });
+  await preview.waitFor();
+  await page.waitForFunction(() => { const img = document.querySelector(".image-preview img"); return img && !img.hidden && img.naturalWidth > 100; });
+  await preview.getByRole("button", { name: "Yakınlaştır", exact: true }).click();
+  await preview.getByRole("button", { name: /125%/ }).waitFor();
+  await page.screenshot({ path: path.join(__dirname, "../out/diagram-preview-paket-43.png") });
+  await page.keyboard.press("Escape");
+  await preview.waitFor({ state: "hidden" });
+
+  for (const mode of ["reading", "split"]) {
+    await page.locator("#btn-" + mode).click();
+    const other = page.locator("#" + mode + "-root .mermaid.diagram-viewer");
+    await other.locator(".diagram-controls").waitFor({ state: "attached", timeout: 30000 });
+    await other.hover();
+    await other.getByRole("button", { name: "Yakınlaştır", exact: true }).click();
+    assert.match(await other.locator(":scope > svg").evaluate(node => node.style.transform), /scale\(1\.25\)/);
+  }
+  await page.locator("#btn-live").click();
+  assert.equal(await page.evaluate(() => window.__karacaTest.sync.text), text);
+  assert.deepEqual(errors, []);
+});
 
 test("canlı ve okuma: çerçevesiz alan ve görev satırları aynı ölçülerde", async () => {
   const text = "## Kontrol\n\nBir paragraf.\n\n- [ ] İlk görev\n- [x] İkinci görev\n\n- Normal madde\n- Başka madde\n\n| Ad | Değer |\n| --- | --- |\n| Ali | 3 |\n";
@@ -355,9 +417,9 @@ test("canlı matematik ve Mermaid pencereleri düzenler, iptal eder ve kaydeder"
   await page.waitForFunction(() => window.__posted.some((message) => message.type === "edit" && message.text.includes("$$y^4$$")));
   await page.getByRole("button", { name: "Diyagram", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Kaynak", exact: true }).fill("```mermaid\nflowchart LR\n    Start --> Finish\n```");
-  await dialog.locator(".mermaid svg").waitFor();
+  await dialog.locator(".mermaid > svg").waitFor();
   await dialog.getByRole("button", { name: "Uygula", exact: true }).click();
-  await page.locator("#live-root .mermaid svg").waitFor();
+  await page.locator("#live-root .mermaid > svg").waitFor();
   await page.locator("#live-root .mermaid").dblclick();
   assert.match(await dialog.getByRole("textbox", { name: "Kaynak", exact: true }).inputValue(), /Start --> Finish/);
   await dialog.getByRole("textbox", { name: "Kaynak", exact: true }).fill("Silinmemeli");
@@ -424,6 +486,36 @@ test("Git renkleri Canlı, Kaynak ve Okuma modlarında görünür; commit sonras
   await page.waitForFunction(() => document.querySelectorAll("#live-root .git-modified,#live-root .git-added,#live-root .git-deleted-point").length === 0);
   await page.evaluate(() => window.postMessage({proto:1,type:"git-baseline",text:null},"*"));
   await page.waitForFunction(() => !document.querySelector(".git-source-gutter"));
+});
+
+test("tablo farkında yalnız değişen satır işaretlenir, silinen satırın yeri gösterilir", async () => {
+  const head = "# Port\n\n| Port | Proje |\n| --- | --- |\n| 7241 | bk-web |\n| 4179 | markdown-editor |\n";
+  const before = head + "| 4100 | devwatch |\n\n## Sonraki\n", after = head + "\n## Sonraki\n";
+  const rows = root => page.locator(root + " tr").evaluateAll(trs => trs.map(tr => tr.className.split(" ").filter(c => c.startsWith("git-")).join(" ")));
+  await page.evaluate(({after, before}) => {
+    window.__karacaTest.sync.receive({text:after, version:60});
+    window.postMessage({proto:1,type:"git-baseline",text:before,side:"modified",paired:true},"*");
+  }, {after, before});
+  await page.locator("#live-root tr.git-deleted-below").waitFor();
+  assert.deepEqual(await rows("#live-root"), ["", "", "git-deleted-below"]);
+  assert.equal(await page.locator("#live-root table.git-added, #live-root table.git-modified, #live-root .git-deleted-point").count(), 0);
+  assert.equal(await page.locator("#live-root tr.git-deleted-below > :first-child").evaluate(cell => getComputedStyle(cell, "::after").borderLeftColor), "rgb(241, 76, 76)");
+  for (const mode of ["reading", "split"]) {
+    await page.locator("#btn-" + mode).click();
+    await page.locator("#" + mode + "-root tr.git-deleted-below").waitFor();
+    assert.deepEqual(await rows("#" + mode + "-root"), ["", "", "git-deleted-below"]);
+    assert.equal(await page.locator("#" + mode + "-root table.git-added, #" + mode + "-root table.git-modified, #" + mode + "-root .git-deleted-point").count(), 0);
+  }
+  await page.locator("#btn-live").click();
+  await page.evaluate(({after, before}) => {
+    window.__karacaTest.sync.receive({text:before, version:61});
+    window.postMessage({proto:1,type:"git-baseline",text:after,side:"original",paired:true,mode:"live"},"*");
+  }, {after, before});
+  await page.locator("#live-root tr.git-added").waitFor();
+  assert.deepEqual(await rows("#live-root"), ["", "", "", "git-added"]);
+  assert.equal(await page.locator("#live-root table.git-added").count(), 0);
+  await page.screenshot({path:path.join(__dirname,"../out/table-diff-paket-42.png")});
+  await page.evaluate(() => window.postMessage({proto:1,type:"git-baseline",text:null,side:null,paired:false},"*"));
 });
 
 test("Canlı modda bağlantılar el imleciyle ve Ctrl gerekmeden açılır", async () => {

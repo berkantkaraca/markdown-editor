@@ -29,6 +29,7 @@ visible `assets/` folder as `img-<timestamp>`. On save, unused generated images
 are removed after checking other Markdown files in the workspace (or document folder).
 Undo restores removed images from a local recovery copy outside the project.
 Click an image in Live, Reading or the Split preview to enlarge it. Use the mouse wheel or **+ / −** to zoom, drag to pan, and click the percentage to fit the image again. Press **Esc** to close the preview.
+Mermaid diagrams offer GitHub-style controls on hover: expand, copy the source, pan with the arrows, zoom and reset.
 Code blocks offer **Copy code** for plain text and **Copy Markdown** for the complete fenced block. Copying a selection inside a code block copies only the selected code.
 
 Git changes are marked against the last commit: green for added content, blue
@@ -42,7 +43,7 @@ the diff and choose **Reopen Editor With… → Karaca MD Editor**. Karaca compa
 the open documents, with a read-only original on the left and view and change
 navigation controls on the right. Source highlights changed lines and the
 changed text within a line. Live, Split and Reading highlight affected Markdown
-blocks. Use Text Diff Editor for the agent's native review controls.
+blocks; tables highlight only the changed rows. Use Text Diff Editor for the agent's native review controls.
 
 ## Settings
 
@@ -81,4 +82,4 @@ npm run compile
 npm test
 ```
 
-Press **F5** in VS Code to try the extension. The current build is **paket-39**.
+Press **F5** in VS Code to try the extension. The current build is **paket-43**.
