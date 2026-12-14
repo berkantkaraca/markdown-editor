@@ -1,4 +1,7 @@
-# Durum — paket-44
+# Durum — paket-45
+
+- [x] Web editörü telefonda uygulama gibi: altta biçimlendirme çubuğu, alttan açılan menü/ayar panelleri, üst üste Split, ana ekrana eklenebilir (`site/manifest.json`).
+- [x] Web editörü ilk açılışta cihaz dilini kullanır; indirilmemiş taslak değiştirilirken indirme seçeneği sunulur.
 
 - [x] README ve Marketplace sayfasına Canlı ve Split mod ekran görüntüleri (`docs/images/`).
 

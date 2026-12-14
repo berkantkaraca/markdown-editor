@@ -9,24 +9,28 @@ const query = new URLSearchParams(location.search);
 const embedded = query.get("embed") === "1" && window.parent !== window;
 document.body.classList.toggle("form-editor", embedded);
 const labels = {
-  en: { local: "Draft saved on this device", unavailable: "Browser storage unavailable. Download your work before leaving.", downloading: "Markdown downloaded", opening: "Could not open that file.", composition: "Finish typing before continuing.", replace: "Replace the current draft? Download it first if you need a copy.", image: "Use a PNG, JPG, GIF or WebP image up to 2 MB.", link: "This link needs the original folder or a full web address.", newer: "Another tab changed the saved draft. Download this copy to keep it." },
-  tr: { local: "Taslak bu cihazda saklandı", unavailable: "Tarayıcı taslağı saklayamadı. Çıkmadan önce indir.", downloading: "Markdown indirildi", opening: "Dosya açılamadı.", composition: "Devam etmeden önce yazmayı bitir.", replace: "Açık taslak değiştirilsin mi? Saklamak istiyorsan önce indir.", image: "En fazla 2 MB boyutunda PNG, JPG, GIF veya WebP seç.", link: "Bu bağlantı için özgün klasör veya tam bir web adresi gerekli.", newer: "Başka bir sekme kayıtlı taslağı değiştirdi. Bu kopyayı saklamak için indir." },
+  en: { local: "Draft saved on this device", unavailable: "Browser storage unavailable. Download your work before leaving.", downloading: "Markdown downloaded", opening: "Could not open that file.", composition: "Finish typing before continuing.", image: "Use a PNG, JPG, GIF or WebP image up to 2 MB.", link: "This link needs the original folder or a full web address.", newer: "Another tab changed the saved draft. Download this copy to keep it." },
+  tr: { local: "Taslak bu cihazda saklandı", unavailable: "Tarayıcı taslağı saklayamadı. Çıkmadan önce indir.", downloading: "Markdown indirildi", opening: "Dosya açılamadı.", composition: "Devam etmeden önce yazmayı bitir.", image: "En fazla 2 MB boyutunda PNG, JPG, GIF veya WebP seç.", link: "Bu bağlantı için özgün klasör veya tam bir web adresi gerekli.", newer: "Başka bir sekme kayıtlı taslağı değiştirdi. Bu kopyayı saklamak için indir." },
 };
 const key = `karaca-md:editor:${location.pathname.replace(/(?:index\.html)?\/?$/, "/")}`;
-const starter = "# Untitled\n\nStart writing here, or open a Markdown file.\n";
+const starters = {
+  en: "# Untitled\n\nStart writing here, or open a Markdown file.\n",
+  tr: "# Başlıksız\n\nYazmaya buradan başla veya bir Markdown dosyası aç.\n",
+};
 type Draft = { name: string; text: string; changed: boolean };
 type Settings = Partial<EditorPreferences> & { mode?: string };
 function read<T>(name: string): T | undefined {
   try { return JSON.parse(localStorage.getItem(name) ?? "null") ?? undefined; }
   catch { return undefined; }
 }
-const stored = embedded ? undefined : read<Draft>(key);
-let draft: Draft = typeof stored?.text === "string" && typeof stored.name === "string"
-  ? { ...stored, changed: stored.changed === true } : { name: "untitled.md", text: embedded ? "" : starter, changed: false };
-let version = 1;
 const settingsKey = `${key}:settings`;
 const settings: Settings = embedded ? { language: query.get("lang") === "tr" ? "tr" : "en" } : read<Settings>(settingsKey) ?? {};
-let language: "en" | "tr" = settings.language === "tr" ? "tr" : "en";
+// Until a language is chosen, follow the device.
+let language: "en" | "tr" = settings.language ?? (/^tr\b/i.test(navigator.language) ? "tr" : "en");
+const stored = embedded ? undefined : read<Draft>(key);
+let draft: Draft = typeof stored?.text === "string" && typeof stored.name === "string"
+  ? { ...stored, changed: stored.changed === true } : { name: "untitled.md", text: embedded ? "" : starters[language], changed: false };
+let version = 1;
 let backedUp = true, otherTab = false, opening = false;
 let actions: Parameters<BrowserEditorHost["connect"]>[0];
 
@@ -42,6 +46,7 @@ function persist(): void {
   catch { backedUp = false; show("unavailable"); }
 }
 function applyLanguage(): void {
+  document.documentElement.lang = language;
   document.querySelectorAll<HTMLElement>("[data-web-en][data-web-tr]").forEach(node => {
     node.textContent = node.dataset[language === "tr" ? "webTr" : "webEn"]!;
   });
@@ -65,9 +70,21 @@ function prepared(): string | undefined {
   else update(text);
   return text;
 }
-function replace(name: string, text: string): void {
+function askReplace(): Promise<string> {
+  const dialog = $<HTMLDialogElement>("web-replace");
+  dialog.returnValue = "";
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue), { once: true });
+    dialog.showModal();
+  });
+}
+async function replace(name: string, text: string): Promise<void> {
   if (prepared() === undefined) return;
-  if (draft.changed && !window.confirm(labels[language].replace)) return;
+  if (draft.changed) {
+    const choice = await askReplace();
+    if (!choice) return;
+    if (choice === "download") download();
+  }
   loadDocument(name, text);
 }
 function loadDocument(name: string, text: string): void {
@@ -187,11 +204,11 @@ input.onchange = async () => {
   input.value = "";
   if (!file || opening) return;
   opening = true;
-  try { replace(file.name, await file.text()); }
+  try { await replace(file.name, await file.text()); }
   catch { show("opening"); }
   finally { opening = false; }
 };
-$("web-new").onclick = () => { if (!opening) replace("untitled.md", ""); };
+$("web-new").onclick = () => { if (!opening) void replace("untitled.md", ""); };
 $("web-download").onclick = download;
 window.addEventListener("keydown", event => {
   if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "s") {
@@ -208,6 +225,27 @@ window.addEventListener("beforeunload", event => {
   if (embedded) return;
   if ((!backedUp || otherTab) && draft.changed) { event.preventDefault(); event.returnValue = ""; }
 });
+
+if (!embedded) {
+  // Phones show the save status under the file name instead of a status bar.
+  const phone = window.matchMedia("(max-width: 640px)");
+  const placeStatus = () => phone.matches
+    ? document.querySelector(".web-title")!.append(status) : document.querySelector(".web-notice")!.prepend(status);
+  phone.addEventListener("change", placeStatus);
+  placeStatus();
+  // iOS draws the keyboard over the page, so keep the app inside the visible area.
+  const viewport = window.visualViewport;
+  const fitViewport = () => {
+    if (!viewport || viewport.scale > 1.01) return;
+    const style = document.documentElement.style;
+    style.setProperty("--web-top", `${viewport.offsetTop}px`);
+    style.setProperty("--web-height", `${viewport.height}px`);
+    style.setProperty("--web-keyboard", `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`);
+  };
+  viewport?.addEventListener("resize", fitViewport);
+  viewport?.addEventListener("scroll", fitViewport);
+  fitViewport();
+}
 
 void import("./main").then(() => {
   if (embedded) {

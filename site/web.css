@@ -16,13 +16,24 @@ body {
   --vscode-toolbar-hoverBackground: var(--karaca-raised);
   --vscode-toolbar-activeBackground: var(--karaca-raised);
   --vscode-editor-selectionBackground: #214961;
+  /* editor.css resolves these on :root, before the theme above exists. */
+  --md-accent: var(--karaca-accent);
+  --md-border: var(--karaca-line);
+  --md-code-bg: var(--karaca-panel);
+  --md-hover: rgb(88 199 242 / 10%);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
 }
+::selection { background: #2b5f7d; }
+button, summary, select { touch-action: manipulation; }
+.web-top, #formatbar, .web-notice { user-select: none; -webkit-user-select: none; }
+#formatbar button, .kmenu button, .kdialog button, .table-picker button { font-family: inherit; }
 .web-top {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px 20px;
-  padding: 10px 20px;
+  padding: 7px 20px;
   background: var(--karaca-panel);
   border-bottom: 1px solid var(--karaca-line);
 }
@@ -33,7 +44,7 @@ body {
   min-width: 0;
 }
 .web-brand {
-  min-height: 44px;
+  min-height: 36px;
   color: inherit;
   text-decoration: none;
   font-weight: 750;
@@ -46,6 +57,8 @@ body {
   color: var(--karaca-muted);
 }
 .web-document svg { flex: none; color: var(--karaca-blue); }
+
+.web-title { display: grid; min-width: 0; }
 #web-filename {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -58,8 +71,8 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 44px;
-  padding: 6px 11px;
+  min-height: 36px;
+  padding: 6px 12px;
   border: 1px solid var(--karaca-line);
   border-radius: var(--karaca-radius);
   color: inherit;
@@ -91,7 +104,44 @@ body {
 #formatbar .toolbar-actions::-webkit-scrollbar-thumb { background: var(--karaca-line); border-radius: 4px; }
 #formatbar .seg { border-radius: var(--karaca-radius); background: var(--karaca-bg); }
 #formatbar .seg button { min-height: 32px; }
+#formatbar .seg button.active { color: var(--karaca-accent); background: var(--karaca-raised); font-weight: 650; }
 #formatbar .seg button:not(.active):hover { background: var(--karaca-raised); }
+.web-actions button:active:not(:disabled), #formatbar button:active:not(:disabled), .kmenu button:active { background: var(--karaca-line); }
+#web-download:active:not(:disabled) { background: var(--karaca-accent); }
+
+/* Settings read as a native list: full rows, switches instead of checkboxes. */
+.editor-settings-panel { gap: 0; padding: 4px 14px; max-height: min(70vh, 460px); border-radius: 12px; }
+.editor-settings-panel label { justify-content: space-between; gap: 16px; min-height: 44px; }
+.editor-settings-panel label + label { border-top: 1px solid var(--karaca-line); }
+.editor-settings-panel label:has(#show-git-indicators) { display: none; }
+.editor-settings-panel select { min-height: 32px; padding-inline: 8px; border-radius: 7px; }
+.editor-settings-panel input[type="checkbox"] {
+  appearance: none; order: 1; position: relative; width: 42px; height: 26px; margin: 0;
+  border-radius: 13px; background: var(--karaca-line); cursor: pointer; transition: background .18s ease-out;
+}
+.editor-settings-panel input[type="checkbox"]::before {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+  border-radius: 50%; background: var(--karaca-text); transition: transform .18s ease-out, background .18s ease-out;
+}
+.editor-settings-panel input[type="checkbox"]:checked { background: var(--karaca-accent); }
+.editor-settings-panel input[type="checkbox"]:checked::before { background: var(--karaca-ink); transform: translateX(16px); }
+
+#web-replace {
+  width: min(380px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--karaca-line); border-radius: 14px;
+  color: inherit; background: var(--karaca-panel);
+}
+#web-replace::backdrop { background: rgb(3 9 16 / 60%); }
+#web-replace h2 { margin: 0 0 6px; font-size: 1.0625rem; }
+#web-replace p { margin: 0 0 18px; color: var(--karaca-muted); font-size: .9375rem; line-height: 1.5; }
+.web-choices { display: grid; gap: 8px; }
+.web-choices button {
+  min-height: 44px; border: 1px solid var(--karaca-line); border-radius: 10px;
+  color: inherit; background: transparent; font: 600 .9375rem var(--karaca-sans); cursor: pointer;
+}
+.web-choices button:hover { background: var(--karaca-raised); }
+.web-choices .primary, .web-choices .primary:hover { border-color: transparent; color: var(--karaca-ink); background: var(--karaca-accent); }
+.web-choices .danger { color: #ff9c8f; }
+.web-choices button:focus-visible { outline: 2px solid var(--karaca-blue); outline-offset: 2px; }
 #live-wrap, #reading-wrap, #split-preview { background: var(--karaca-bg); }
 .md-body { font-size: var(--md-font-size, 1rem); }
 #live-wrap .md-body, #reading-wrap .md-body { padding-top: clamp(1rem, 4vw, 3rem); }
@@ -112,23 +162,88 @@ body {
 .form-editor .web-top, .form-editor .web-notice > :last-child { display: none; }
 .form-editor .web-notice { min-height: 0; padding-block: 0; border: 0; }
 .form-editor #web-status:not(:empty) { padding-block: 6px; }
-@media (max-width: 640px) {
-  .web-top { grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; padding: 6px 10px; }
-  .web-document { padding-left: 12px; }
-  .web-actions { grid-column: 1 / -1; flex-wrap: wrap; gap: 6px; }
-  .web-actions button { padding-inline: 8px; }
-  #formatbar { flex-wrap: wrap; gap: 4px 8px; padding: 4px 10px; }
-  #formatbar .toolbar-actions { flex-basis: 100%; }
-  #formatbar button[data-cmd] { min-height: 40px; min-width: 38px; }
-  #formatbar .seg { margin-left: 0; }
+/* Touch has no hover: keep expand and copy visible, pan and zoom live in the preview. */
+@media (hover: none) {
+  .diagram-controls { opacity: 1; }
+  .diagram-controls-pad { display: none; }
+  .diagram-controls button { width: 40px; height: 40px; }
+  .mermaid.diagram-viewer { padding-top: 56px; }
+  .table-cell-controls button { min-width: 40px; height: 40px; }
+  .code-copy-actions button { min-height: 40px; }
+}
+@media (pointer: coarse) {
+  .web-actions button, .web-brand { min-height: 44px; }
+  #formatbar button[data-cmd] { min-width: 44px; height: 44px; }
   #formatbar .seg button { min-height: 40px; }
+  #editor-settings summary { width: 44px; height: 44px; }
+}
+@media (max-width: 640px) {
+  #formatbar { flex-wrap: wrap; gap: 4px 8px; padding: 4px 10px; }
+  #formatbar .seg { margin-left: 0; }
   #editor-settings { margin-left: auto; }
   .web-notice { padding-inline: 10px; }
   .md-body { padding-inline: 16px; }
-  #findbar input { min-width: 0; }
+  #findbar input { min-width: 0; font-size: 16px; }
+  /* A phone is too narrow for two columns. */
+  #main-row { flex-direction: column; }
+  #split-preview { border-left: 0; border-top: 1px solid var(--karaca-line); }
+
+  /* App shell: title bar and view switcher on top, formatting above the keyboard. */
+  body:not(.form-editor) {
+    --web-bar: calc(52px + max(env(safe-area-inset-bottom) - var(--web-keyboard, 0px), 0px));
+    position: fixed; top: var(--web-top, 0); left: 0; width: 100%;
+    height: var(--web-height, 100dvh); padding-bottom: var(--web-bar);
+  }
+  body:not(.form-editor):has(.reading-tools) { padding-bottom: env(safe-area-inset-bottom); }
+  body:not(.form-editor) .web-notice { display: none; }
+  .web-top { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: calc(4px + env(safe-area-inset-top)) 6px 4px 12px; border-bottom: 0; }
+  .web-brand { min-height: 44px; }
+  .web-brand span, .web-actions span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .web-document { padding-left: 0; border: 0; color: inherit; }
+  .web-document > svg { display: none; }
+  #web-filename { font: 650 .9375rem/1.3 var(--karaca-sans); }
+  #web-status { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; color: var(--karaca-muted); font-size: .75rem; line-height: 1.3; }
+  .web-actions { gap: 0; }
+  .web-actions button { width: 44px; min-height: 44px; padding: 0; border-color: transparent; background: transparent; }
+  .web-actions svg { width: 21px; height: 21px; }
+  #web-download, #web-download:hover:not(:disabled) { color: var(--karaca-accent); background: transparent; }
+
+  body:not(.form-editor) #formatbar { flex-wrap: nowrap; min-height: 0; padding: 2px 6px 8px 12px; }
+  body:not(.form-editor) #formatbar .seg[role="tablist"] { flex: 1; }
+  body:not(.form-editor) #formatbar .seg[role="tablist"] button { flex: 1; min-height: 38px; padding-inline: 4px; font-size: .8125rem; }
+  body:not(.form-editor) #formatbar #dirty { display: none; }
+  body:not(.form-editor) #editor-settings summary { width: 44px; height: 44px; }
+  body:not(.form-editor) .toolbar-actions {
+    position: absolute; z-index: 40; inset: auto 0 0; height: var(--web-bar); gap: 4px;
+    padding: 4px 8px calc(var(--web-bar) - 48px); border-top: 1px solid var(--karaca-line);
+    background: var(--karaca-panel); scrollbar-width: none; overscroll-behavior-x: contain;
+  }
+  body:not(.form-editor) .toolbar-actions::-webkit-scrollbar { display: none; }
+  body:not(.form-editor) .toolbar-actions.reading-tools { display: none; }
+  body:not(.form-editor) .toolbar-group { gap: 0; padding-right: 4px; }
+  #formatbar button[data-cmd] { min-width: 44px; height: 44px; }
+  #formatbar button[data-cmd] svg { width: 20px; height: 20px; }
+
+  /* Menus, small dialogs and settings open as bottom sheets. */
+  body:not(.form-editor) :is(.kmenu, .kdialog, .table-picker, .editor-settings-panel) {
+    position: fixed; z-index: 70; inset: auto 0 var(--web-keyboard, 0px) !important; width: 100%; max-width: none;
+    max-height: min(75dvh, calc(var(--web-height, 100dvh) - 24px)); overflow-y: auto; overscroll-behavior: contain;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border: 0; border-radius: 16px 16px 0 0;
+    box-shadow: 0 0 0 100vmax rgb(3 9 16 / 60%); animation: web-sheet .24s cubic-bezier(.2, .8, .2, 1);
+  }
+  body:not(.form-editor) .kmenu button { min-height: 48px; padding-inline: 12px; border-radius: 10px; font-size: 1rem; }
+  body:not(.form-editor) .editor-settings-panel label { min-height: 52px; font-size: 1rem; }
+  body:not(.form-editor) .editor-settings-panel select { min-height: 40px; font-size: 1rem; }
+  /* The scrim belongs to the summary, so a tap outside closes the sheet. */
+  body:not(.form-editor) #editor-settings[open] summary::before { content: ""; position: fixed; z-index: 69; inset: 0; cursor: default; }
+  :is(.kdialog, .table-picker) input { min-height: 44px; font-size: 1rem; }
+  :is(.kdialog-row) button { min-height: 44px; }
+  #web-replace { width: 100%; max-width: none; margin: auto 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); border: 0; border-radius: 16px 16px 0 0; }
+  #web-replace[open] { animation: web-sheet .24s cubic-bezier(.2, .8, .2, 1); }
+  .code-copy-feedback:not(:empty) { bottom: calc(68px + env(safe-area-inset-bottom) + var(--web-keyboard, 0px)); }
 }
-@media (max-width: 360px) {
-  .web-actions button { padding-inline: 7px; }
-  .web-actions button svg { display: none; }
-  #formatbar .seg button { padding-inline: 8px; }
+@keyframes web-sheet { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .kmenu, .kdialog, .table-picker, .editor-settings-panel, #web-replace { animation: none !important; }
+  .editor-settings-panel input, .editor-settings-panel input::before { transition: none !important; }
 }

@@ -4,7 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --include=dev
 COPY site ./site
 COPY src ./src
-COPY media/style.css media/icon.png ./media/
+COPY media/style.css media/icon.png media/icon.svg ./media/
 RUN npm run build:web
 
 FROM nginx:alpine

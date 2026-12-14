@@ -13,7 +13,7 @@ test("web editor opens, edits, restores and exports Markdown with an embedded im
     "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find(file => file && fs.existsSync(file));
   const browser = await chromium.launch({ headless: true, executablePath });
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "en-US" });
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", entry => { if (entry.type() === "error") errors.push(entry.text()); });
@@ -21,7 +21,7 @@ test("web editor opens, edits, restores and exports Markdown with an embedded im
   await page.getByRole("link", { name: /Tarayıcıda düzenle/ }).click();
   await page.waitForURL("**/editor/");
   await page.locator("#live-root h1").waitFor();
-  assert.equal(await page.locator("#pkgmark").textContent(), "44");
+  assert.equal(await page.locator("#pkgmark").textContent(), "45");
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
   const picker = page.waitForEvent("filechooser");
@@ -128,6 +128,8 @@ test("web editor opens, edits, restores and exports Markdown with an embedded im
   await settings.locator('[data-editor-preference="language"]').selectOption("tr");
   await page.getByRole("button", { name: ".md indir", exact: true }).waitFor();
   await settings.locator('[data-editor-preference="fontSize"]').selectOption("20");
+  // On phones the open sheet covers the page until it is closed.
+  await settings.locator("summary").click();
   for (const [mode, selector] of [
     ["live", "#live-root p"], ["reading", "#reading-root p"],
     ["split", "#split-root p"], ["source", ".cm-scroller"],
@@ -162,6 +164,74 @@ test("web editor opens, edits, restores and exports Markdown with an embedded im
   await page.getByRole("button", { name: "Yeni", exact: true }).click();
   await page.waitForFunction(() => document.querySelector("#live-root .tiptap")?.textContent === "");
   assert.equal(await page.locator("#web-filename").textContent(), "untitled.md");
+  assert.deepEqual(errors, []);
+});
+
+test("the phone layout behaves like an app", async (t) => {
+  const server = createServer();
+  await new Promise((resolve, reject) => server.once("error", reject).listen(0, "127.0.0.1", resolve));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const executablePath = [process.env.CHROME_PATH, "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find(file => file && fs.existsSync(file));
+  const browser = await chromium.launch({ headless: true, executablePath });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "tr-TR" });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", entry => { if (entry.type() === "error") errors.push(entry.text()); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  await page.goto(base + "/editor/");
+  const heading = page.locator("#live-root h1", { hasText: "Başlıksız" });
+  await heading.waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.lang), "tr");
+  const manifest = await page.request.get(new URL(await page.locator('link[rel="manifest"]').getAttribute("href"), page.url()).href);
+  assert.equal((await manifest.json()).display, "standalone");
+
+  const box = selector => page.locator(selector).boundingBox();
+  const toolbarEndsAt = async height => page.waitForFunction(height => {
+    const bar = document.querySelector(".toolbar-actions").getBoundingClientRect();
+    return Math.round(bar.bottom) === height && document.querySelector("#live-wrap").getBoundingClientRect().bottom <= bar.top + 1;
+  }, height);
+  await toolbarEndsAt(844);
+  assert.ok((await box("#formatbar")).y + (await box("#formatbar")).height <= 112);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".web-actions button, #formatbar [data-cmd], #editor-settings summary")]
+    .filter(node => { const { width, height } = node.getBoundingClientRect(); return width < 44 || height < 44; }).map(node => node.id || node.dataset.cmd)), []);
+  // The on-screen keyboard shrinks the page; formatting stays right above it.
+  await page.setViewportSize({ width: 390, height: 480 });
+  await toolbarEndsAt(480);
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await page.locator("#editor-settings summary").tap();
+  const panel = page.locator(".editor-settings-panel");
+  await page.waitForFunction(() => Math.round(document.querySelector(".editor-settings-panel").getBoundingClientRect().bottom) === 844);
+  assert.equal((await panel.boundingBox()).width, 390);
+  assert.equal(await page.locator("#show-git-indicators").isVisible(), false);
+  await page.touchscreen.tap(195, 200);
+  await panel.waitFor({ state: "hidden" });
+
+  await heading.tap();
+  await page.locator('[data-cmd="heading-menu"]').tap();
+  await page.getByRole("menuitem", { name: "Başlık 2" }).tap();
+  await page.locator("#live-root h2", { hasText: "Başlıksız" }).waitFor();
+
+  await page.locator("#btn-split").tap();
+  assert.ok((await box("#split-preview")).y >= (await box("#source-wrap")).y + (await box("#source-wrap")).height - 1);
+  await page.locator("#btn-reading").tap();
+  assert.equal(await page.locator(".toolbar-actions").isVisible(), false);
+  await page.locator("#btn-live").tap();
+
+  const replace = page.getByRole("dialog", { name: "Açık taslak değiştirilsin mi?" });
+  const create = page.getByRole("button", { name: "Yeni", exact: true });
+  await create.tap();
+  await replace.getByRole("button", { name: "Vazgeç" }).tap();
+  await replace.waitFor({ state: "hidden" });
+  assert.match(await page.locator("#live-root").textContent(), /Başlıksız/);
+  await create.tap();
+  const saved = page.waitForEvent("download");
+  await replace.getByRole("button", { name: "İndir ve devam et" }).tap();
+  assert.match(fs.readFileSync(await (await saved).path(), "utf8"), /^## Başlıksız/);
+  await page.waitForFunction(() => document.querySelector("#live-root .tiptap").textContent === "");
   assert.deepEqual(errors, []);
 });
 

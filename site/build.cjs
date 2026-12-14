@@ -38,7 +38,8 @@ async function build() {
   fs.copyFileSync(path.join(__dirname, "web.css"), path.join(assets, "web.css"));
   fs.copyFileSync(path.join(__dirname, "form-editor.js"), path.join(assets, "form-editor.js"));
   fs.copyFileSync(path.join(root, "media/style.css"), path.join(assets, "editor.css"));
-  fs.copyFileSync(path.join(root, "media/icon.png"), path.join(assets, "icon.png"));
+  fs.copyFileSync(path.join(__dirname, "manifest.json"), path.join(assets, "manifest.json"));
+  for (const icon of ["icon.png", "icon.svg"]) fs.copyFileSync(path.join(root, "media", icon), path.join(assets, icon));
   fs.copyFileSync(path.join(root, "node_modules/katex/dist/katex.min.css"), path.join(assets, "katex.css"));
   copyTree(path.join(root, "node_modules/katex/dist/fonts"), path.join(assets, "fonts"));
   console.log("Web build: " + output);
