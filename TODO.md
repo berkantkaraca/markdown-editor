@@ -1,4 +1,6 @@
-# Durum — paket-45
+# Durum — paket-46
+
+- [x] Gömülü editörde araç çubuğu orta genişlikte (admin formu) taşmıyor.
 
 - [x] Web editörü telefonda uygulama gibi: altta biçimlendirme çubuğu, alttan açılan menü/ayar panelleri, üst üste Split, ana ekrana eklenebilir (`site/manifest.json`).
 - [x] Web editörü ilk açılışta cihaz dilini kullanır; indirilmemiş taslak değiştirilirken indirme seçeneği sunulur.

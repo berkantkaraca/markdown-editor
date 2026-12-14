@@ -21,7 +21,7 @@ test("web editor opens, edits, restores and exports Markdown with an embedded im
   await page.getByRole("link", { name: /Tarayıcıda düzenle/ }).click();
   await page.waitForURL("**/editor/");
   await page.locator("#live-root h1").waitFor();
-  assert.equal(await page.locator("#pkgmark").textContent(), "45");
+  assert.equal(await page.locator("#pkgmark").textContent(), "46");
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
   const picker = page.waitForEvent("filechooser");
@@ -274,6 +274,9 @@ test("a host form loads and submits Markdown through the embedded editor", async
   await frame.getByRole("heading", { name: "Eski içerik" }).waitFor();
   assert.equal(await page.locator("textarea").isVisible(), false);
   assert.equal(await frame.locator("#web-download").isVisible(), false);
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.locator("iframe").evaluate(node => { node.style.width = "1080px"; });
+  assert.ok(await frame.locator(".toolbar-actions").evaluate(node => node.scrollWidth <= node.clientWidth));
   const save = async () => {
     const response = page.waitForResponse(res => res.url() === url && res.request().method() === "POST");
     await page.getByRole("button", { name: "Kaydet" }).click();

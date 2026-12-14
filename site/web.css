@@ -177,6 +177,8 @@ button, summary, select { touch-action: manipulation; }
   #formatbar .seg button { min-height: 40px; }
   #editor-settings summary { width: 44px; height: 44px; }
 }
+/* Embedded admin forms are often this wide; labels would push the last commands out of view. */
+@media (max-width: 1180px) { #formatbar button[data-cmd] span { display: none; } }
 @media (max-width: 640px) {
   #formatbar { flex-wrap: wrap; gap: 4px 8px; padding: 4px 10px; }
   #formatbar .seg { margin-left: 0; }
